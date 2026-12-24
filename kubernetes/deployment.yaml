@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: flask-app
-          image: ramesh1234931284/flask-cicd-deployment-kubernetes:sha-1808ca4
+          image: ramesh1234931284/flask-cicd-deployment-kubernetes:sha-06bc316
           imagePullPolicy: Always
           ports:
             - name: http
