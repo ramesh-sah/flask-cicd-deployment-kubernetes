@@ -58,7 +58,7 @@ jobs:
       - name: Validate Kubernetes manifests
         uses: docker://ghcr.io/yannh/kubeconform:v0.7.0
         with:
-          args: -strict -summary -ignore-missing-schemas kubernetes/*.yaml
+          args: -strict -summary -ignore-missing-schemas -recursive kubernetes
 
   build:
     name: 3 - Build Docker Image
@@ -100,7 +100,7 @@ jobs:
         with:
           context: .
           push: ${{ github.event_name == 'push' }}
-          load: true
+          load: ${{ github.event_name == 'pull_request' }}
           tags: |
             ${{ env.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ steps.image.outputs.image_tag }}
             ${{ env.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
@@ -111,8 +111,12 @@ jobs:
 
       - name: Smoke test container
         run: |
+          IMAGE="${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${{ steps.image.outputs.image_tag }}"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            docker pull "${IMAGE}"
+          fi
           docker run --rm -d --name flask-app-ci -p 8001:8000 \
-            "${DOCKERHUB_USERNAME}/${IMAGE_NAME}:${{ steps.image.outputs.image_tag }}"
+            "${IMAGE}"
           for attempt in {1..10}; do
             if curl --fail --silent http://127.0.0.1:8001/ >/dev/null; then
               docker stop flask-app-ci
