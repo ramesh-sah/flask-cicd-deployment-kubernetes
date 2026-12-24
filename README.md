@@ -1,17 +1,28 @@
 # Flask CI/CD with Kubernetes and Argo CD
 
-This repository builds and tests the Flask application, publishes a Docker image to Docker Hub, updates the Kubernetes manifest with the commit SHA, and allows Argo CD to deploy it.
+This repository implements a complete GitOps pipeline:
 
-## GitHub Actions configuration
+1. Pull requests and pushes run Python tests.
+2. Kubernetes YAML is checked with kubeconform.
+3. Docker Buildx builds the application image for pull requests or builds and pushes it for `main`.
+4. Docker Hub receives immutable SHA tags and the `latest` tag.
+5. GitHub Actions updates the Kubernetes deployment manifest.
+6. Argo CD synchronizes the manifest automatically with the Kubernetes cluster.
 
-Create these repository settings:
+## 1. Configure GitHub
 
-- Variable `DOCKERHUB_USERNAME`: your Docker Hub username
-- Secret `DOCKERHUB_TOKEN`: a Docker Hub access token
+Open **Settings > Secrets and variables > Actions**.
 
-The workflow uses `ramesh-sah` by default if `DOCKERHUB_USERNAME` is not set.
+Create:
 
-## Install Argo CD
+| Name | Type | Purpose |
+|---|---|---|
+| `DOCKERHUB_USERNAME` | Repository variable | Docker Hub account name |
+| `DOCKERHUB_TOKEN` | Repository secret | Docker Hub access token |
+
+The repository's workflow permissions must allow read/write contents. GitHub Actions also supplies `GITHUB_TOKEN` automatically; no personal token is required for updating the same repository.
+
+## 2. Verify Kubernetes
 
 Confirm that Kubernetes is reachable:
 
@@ -22,7 +33,7 @@ kubectl get nodes
 kubectl cluster-info
 ```
 
-Install Argo CD:
+## 3. Install Argo CD
 
 ```powershell
 kubectl create namespace argocd
@@ -30,7 +41,7 @@ kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubuse
 kubectl get pods -n argocd
 ```
 
-Create the Argo CD application:
+## 4. Create the Argo CD application
 
 ```powershell
 kubectl apply -f .\argocd\application.yaml
@@ -39,7 +50,7 @@ kubectl get pods -n flask-app
 kubectl get services -n flask-app
 ```
 
-For a local dashboard:
+## 5. Open the dashboard
 
 ```powershell
 kubectl port-forward svc/argocd-server -n argocd 8080:443
@@ -51,3 +62,9 @@ Open `https://localhost:8080`. Retrieve the initial admin password with:
 $encodedPassword = kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath="{.data.password}"
 [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($encodedPassword))
 ```
+
+## 6. Deployment flow
+
+Push a commit to `main`. GitHub Actions will test, validate, build, push `ramesh-sah/flask-cicd-deployment-kubernetes:sha-<short-sha>`, and update [kubernetes/deployment.yaml](kubernetes/deployment.yaml). Argo CD will detect the manifest commit and perform a rolling update.
+
+Pull requests run tests and build validation but do not push an image or update Kubernetes.
