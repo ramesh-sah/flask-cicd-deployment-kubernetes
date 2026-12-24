@@ -58,7 +58,7 @@ jobs:
       - name: Validate Kubernetes manifests
         uses: docker://ghcr.io/yannh/kubeconform:v0.7.0
         with:
-          args: -strict -summary -ignore-missing-schemas -recursive kubernetes
+          args: -strict -summary -ignore-missing-schemas kubernetes
 
   build:
     name: 3 - Build Docker Image
